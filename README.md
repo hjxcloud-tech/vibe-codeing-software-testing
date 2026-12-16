@@ -1,5 +1,7 @@
 # VIBE-CODEING 软件测试
 
+GitHub 仓库：https://github.com/hjxcloud-tech/vibe-codeing-software-testing
+
 一个面向 AI 编码的意图验收测试技能（v0.1）。它把测试重心从“实现是否通过既定测试”前移到“意图是否被捕获、oracle 是否独立、测试是否真的能区分误读、证据是否足以放行”。
 
 本仓库位于 Vault 的 `07 coding project/vibe-codeing-software-testing/`，同时是技能源目录。技能页面显示名为 **VIBE-CODEING 软件测试**；受 DSH 技能发现要求 `name` 必须为 kebab-case 的限制，注册标识为 `vibe-codeing-software-testing`。
