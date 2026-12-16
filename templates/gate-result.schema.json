@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:vibe-codeing-software-testing:gate-result:v1",
+  "title": "gate-result.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "change_id",
+    "policy",
+    "baseline_version",
+    "design_version",
+    "evidence_sha256",
+    "waivers_sha256",
+    "intents",
+    "waivers",
+    "gates"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "change_id": { "type": "string", "minLength": 1 },
+    "policy": { "const": "vibe-codeing-software-testing-v0.1-default" },
+    "baseline_version": { "type": "integer", "minimum": 1 },
+    "design_version": { "type": "integer", "minimum": 1 },
+    "evidence_sha256": { "$ref": "#/$defs/sha256" },
+    "waivers_sha256": {
+      "oneOf": [{ "$ref": "#/$defs/sha256" }, { "type": "null" }]
+    },
+    "intents": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/intent_result" }
+    },
+    "waivers": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/waiver" }
+    },
+    "gates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["merge", "release"],
+      "properties": {
+        "merge": { "$ref": "#/$defs/gate" },
+        "release": { "$ref": "#/$defs/gate" }
+      }
+    }
+  },
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "priority": { "enum": ["P0", "P1", "P2"] },
+    "gate_name": { "enum": ["merge", "release"] },
+    "verdict": { "enum": ["PASS", "FAIL", "BLOCKED", "CONDITIONAL"] },
+    "intent_result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["intent_id", "priority", "status", "applies_to", "test_ids", "reasons"],
+      "properties": {
+        "intent_id": { "type": "string", "pattern": "^INT-\\d{3,}$" },
+        "priority": { "$ref": "#/$defs/priority" },
+        "status": { "enum": ["verified", "violated", "unverified", "waived"] },
+        "applies_to": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/gate_name" }
+        },
+        "test_ids": { "type": "array", "items": { "type": "string" } },
+        "reasons": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "waiver": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "intent_id",
+        "accepted_by",
+        "accepted_at",
+        "reason",
+        "scope",
+        "baseline_version",
+        "design_version"
+      ],
+      "properties": {
+        "intent_id": { "type": "string", "pattern": "^INT-\\d{3,}$" },
+        "accepted_by": { "type": "string", "minLength": 1 },
+        "accepted_at": { "type": "string", "minLength": 1 },
+        "reason": { "type": "string", "minLength": 1 },
+        "scope": { "const": "release" },
+        "baseline_version": { "type": "integer", "minimum": 1 },
+        "design_version": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "gate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "verdict",
+        "applicable_intent_ids",
+        "violated_intent_ids",
+        "unverified_intent_ids",
+        "waived_intent_ids"
+      ],
+      "properties": {
+        "verdict": { "$ref": "#/$defs/verdict" },
+        "applicable_intent_ids": { "type": "array", "items": { "type": "string" } },
+        "violated_intent_ids": { "type": "array", "items": { "type": "string" } },
+        "unverified_intent_ids": { "type": "array", "items": { "type": "string" } },
+        "waived_intent_ids": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

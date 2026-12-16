@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:vibe-codeing-software-testing:seal:v1",
+  "title": "seal.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "change_id", "baseline", "test_design", "history"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "change_id": { "type": "string", "minLength": 1 },
+    "baseline": { "$ref": "#/$defs/baseline_record" },
+    "test_design": {
+      "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/test_design_record" }]
+    },
+    "history": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          { "$ref": "#/$defs/baseline_event" },
+          { "$ref": "#/$defs/test_design_event" }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "approval": {
+      "type": "object",
+      "required": ["approved_by", "approved_at", "basis"],
+      "properties": {
+        "approved_by": { "type": "string", "minLength": 1 },
+        "approved_at": { "type": "string", "minLength": 1 },
+        "basis": { "type": "string", "minLength": 1 }
+      }
+    },
+    "baseline_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "file", "sha256", "approved_by", "approved_at", "basis"],
+      "properties": {
+        "version": { "type": "integer", "minimum": 1 },
+        "file": { "const": "intent-baseline.yaml" },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "approved_by": { "type": "string", "minLength": 1 },
+        "approved_at": { "type": "string", "minLength": 1 },
+        "basis": { "type": "string", "minLength": 1 }
+      }
+    },
+    "test_design_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "file",
+        "sha256",
+        "baseline_version",
+        "approved_by",
+        "approved_at",
+        "basis"
+      ],
+      "properties": {
+        "version": { "type": "integer", "minimum": 1 },
+        "file": { "const": "test-design.yaml" },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "baseline_version": { "type": "integer", "minimum": 1 },
+        "approved_by": { "type": "string", "minLength": 1 },
+        "approved_at": { "type": "string", "minLength": 1 },
+        "basis": { "type": "string", "minLength": 1 }
+      }
+    },
+    "baseline_event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stage", "version", "file", "sha256", "approved_by", "approved_at", "basis"],
+      "properties": {
+        "stage": { "const": "baseline" },
+        "version": { "type": "integer", "minimum": 1 },
+        "file": { "const": "intent-baseline.yaml" },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "approved_by": { "type": "string", "minLength": 1 },
+        "approved_at": { "type": "string", "minLength": 1 },
+        "basis": { "type": "string", "minLength": 1 }
+      }
+    },
+    "test_design_event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stage",
+        "version",
+        "file",
+        "sha256",
+        "baseline_version",
+        "approved_by",
+        "approved_at",
+        "basis"
+      ],
+      "properties": {
+        "stage": { "const": "test_design" },
+        "version": { "type": "integer", "minimum": 1 },
+        "file": { "const": "test-design.yaml" },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "baseline_version": { "type": "integer", "minimum": 1 },
+        "approved_by": { "type": "string", "minLength": 1 },
+        "approved_at": { "type": "string", "minLength": 1 },
+        "basis": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

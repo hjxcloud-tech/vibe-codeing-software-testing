@@ -1,0 +1,24 @@
+schema_version: 1
+change_id: ""
+
+# 对 P0 的测试做 test-the-test：在隔离副本上构造错误变体，测试应失败。
+# variant_result: fail=测试抓住了误读（好）；pass=没抓住；not_run=未验证。
+discrimination:
+  - test_id: AC-001
+    misread_id: M-001
+    variant: ""
+    variant_result: not_run
+    evidence_ref: ""
+    note: ""
+
+# 每个 AC-* 至多一条当前结果。pass/fail 必须带命令、代码版本、时间与证据引用。
+# baseline_version / design_version 必须等于当前已封存版本；过期证据会判 unverified。
+results:
+  - test_id: AC-001
+    status: not_run      # pass|fail|not_run|blocked|invalid
+    command: ""
+    code_revision: ""
+    executed_at: ""
+    evidence_ref: ""
+    baseline_version: 1
+    design_version: 1

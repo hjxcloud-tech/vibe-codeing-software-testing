@@ -1,0 +1,35 @@
+schema_version: 1
+change_id: ""
+design_version: 1
+baseline_version: 1
+strategy:
+  rationale: ""
+  levels: []             # 如 unit、integration、contract、e2e、property
+data_strategy: []
+mock_strategy: []        # 如需 mock：{dependency, isolated_behavior, cannot_verify, covered_by:[AC-...]}
+environment:
+  runner: ""
+  command: ""
+  constraints: ""
+
+# 每个 P0 confirmed 意图至少一条 M-*，各配区分性案例；
+# 至少一条 AC-* 同时关联该意图和它的一个 M-*，并把 oracle 来源写到 oracle_source。
+misreads:
+  - id: M-001
+    intent_id: INT-001
+    description: ""
+    why_plausible: ""
+    distinguishing_case:
+      case_id: DC-001
+      preconditions: ""
+      input: ""
+      expected_intent: ""
+      expected_misread: ""
+tests:
+  - id: AC-001
+    path: ""
+    level: unit
+    intent_ids: [INT-001]
+    misread_ids: [M-001]
+    oracle_source: [INT-001]   # 只填 confirmed 的 INT-* 或已关联的 D-*
+    note: ""

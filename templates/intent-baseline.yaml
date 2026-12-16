@@ -1,0 +1,33 @@
+# 必填字段留空会校验失败。逐项从权威文件/负责人确认填入；
+# 只有 confirmed 能形成阻断断言；AI 推断写 proposed；待裁决写 open。
+schema_version: 1
+change_id: ""
+title: ""
+baseline_version: 1
+scope:
+  summary: ""
+  in_scope: []
+  out_of_scope: []
+sources:
+  - id: SRC-001
+    path: ""
+    title: ""
+    authority: ""        # approved-design / approved-requirement / contract / human-decision / policy
+    revision: ""
+intents:
+  - id: INT-001
+    statement: ""
+    kind: rule           # outcome|rule|boundary|data|failure|side_effect|non_goal|nfr|compatibility|protected_behavior
+    priority: P0         # P0|P1|P2
+    status: proposed     # proposed|confirmed|open|rejected|superseded
+    source:
+      refs: [SRC-001]
+      locator: ""
+      quote: ""
+    confirmation: null   # confirmed 时必填：{by, at, basis}
+    applicability: ""
+    oracle: null         # P0 confirmed 时必填：{observable, expected, tolerance, window, preconditions}
+    nfr: null            # kind=nfr 且 confirmed 时必填：{metric, threshold, method, environment, window}
+    question_refs: []
+questions: []            # 待决问题结构见 references/intent-and-questions.md
+decisions: []            # 人类决定结构见 references/intent-and-questions.md

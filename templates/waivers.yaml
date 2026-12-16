@@ -1,0 +1,12 @@
+# 没有豁免时不要创建本文件；默认策略仅接受 P1 的 release 豁免，P0 不得豁免。
+schema_version: 1
+change_id: ""
+waivers: []
+# waivers:
+#   - intent_id: INT-002
+#     accepted_by: "发布负责人"
+#     accepted_at: "2026-12-16T11:00:00+08:00"
+#     reason: "剩余非 P0 缺口的接受理由"
+#     scope: release
+#     baseline_version: 1
+#     design_version: 1
