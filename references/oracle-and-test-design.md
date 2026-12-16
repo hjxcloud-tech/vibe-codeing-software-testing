@@ -4,7 +4,7 @@
 
 ## 1. 两条不可越过的边界
 
-1. 设计 oracle、误读与测试预期时，只读已封存的 `intent-baseline.yaml` 与经确认的原文/示例。不得先去读实现或跑当前代码，再把它的输出写回预期。
+1. 设计 oracle、误读与测试预期时，只读已封存的 `intent-baseline.yaml` 与经确认的原文/示例。不得先去读实现或跑当前代码，再把它的输出写回预期。工具选择不得改变 oracle；工具只是观察手段，详见 `references/tool-routing.md`。
 2. 只有确认 `test-design.yaml` 并运行 `seal.py ... test-design` 后，才能读实现做导入、选择器、fixture、adapter 等接线。接线中发现新的业务问题：写入 `open` 问题/基线变更，重新确认，不能就地改预期。
 
 阶段隔离首先是流程纪律。v0.1 不提供形式化沙箱；如果实现已经存在，仍按此顺序。通过新上下文或独立子代理执行第 3–4 步可减少锚定，但不能声称具备强制隔离。
@@ -56,11 +56,12 @@ misreads:
 
 ## 4. `test-design.yaml` 结构
 
-模板见 `templates/test-design.yaml`；顶层必须有：`schema_version: 1`、`change_id`、`design_version`、`baseline_version`、`strategy`、`data_strategy`、`mock_strategy`、`environment`、`misreads`、`tests`。
+模板见 `templates/test-design.yaml`；顶层必须有：`schema_version: 1`、`change_id`、`design_version`、`baseline_version`、`strategy`、`data_strategy`、`mock_strategy`、`environment`、`misreads`、`tests`。v0.2 可选增加 `tools`（新设计应登记，见 `references/tool-routing.md`）。
 
 - `strategy.rationale` 说明为何选择这些层与类型；`strategy.levels` 写实际使用的层，如 `unit`、`integration`、`contract`、`e2e`、`property`。
 - `data_strategy` 写边界值、夹具、状态构造、隔离与时间/随机性控制。
 - `environment` 写 `runner`、`command`、`constraints`；`command` 是实际运行入口，需与证据中的命令一致。
+- `tools`（v0.2，可选）登记实际打算使用的工具：`id`（`TOOL-*`）、`name`、`purpose`、`capabilities`、`limits`、`availability`（`available`/`missing`/`unauthorized`/`not_checked`）、`version`。若填写 `tools`，每个测试必须用 `tool_ids` 关联；P0 区分性测试至少有一个 `available` 工具。工具通过不等于意图实现，`oracle_source` 不变。
 - `mock_strategy` 为列表，可为空。非空时每条必须写明 `dependency`、`isolated_behavior`、`cannot_verify`、`covered_by`（对应 `AC-*` 列表）。mock 隔离掉的行为不能仅由 mock 调用断言证明；要由列出的真实测试补证。
 
 测试映射：
@@ -73,6 +74,7 @@ tests:
     intent_ids: [INT-001]
     misread_ids: [M-001]
     oracle_source: [INT-001]    # 只能是 confirmed 的 INT-* 或确实影响该测试意图的 D-*
+    tool_ids: [TOOL-001]        # 对应 tools[].id；工具不进入 oracle_source
     note: "同时检查 100.00 元不打折和 101.00 元打 9 折。"
 ```
 
@@ -81,6 +83,7 @@ tests:
 - `AC-*`、`M-*`、`INT-*` 在各自命名空间内唯一；`M-*.intent_id` 与 `AC-*.intent_ids` 只能指向 `confirmed` 意图。
 - 若测试写了 `misread_ids`，每个误读的 `intent_id` 必须在该测试的 `intent_ids` 中。
 - `oracle_source` 不得是文件名、实现、快照、旧测试或自由文本；只填已确认意图 ID 与相关决定 ID。`D-*` 的 `affected_intents` 必须与该测试的意图相交。
+- 若声明了 `tools`，所有测试都要有合法 `tool_ids`；工具缺失、未授权或未检查时相关测试证据不能算 `verified`（`evaluate_gate.py` 报 `TOOL_UNAVAILABLE`）。工具缺口如何降级、如何记录见 `references/tool-routing.md`。
 - 每个 P0 confirmed 意图：至少一个 `M-*`；至少一条测试同时关联该意图与它的一条误读。否则 `intent_check --stage design` / `seal.py test-design` 报 G1 错误（`G1_NO_MISREAD`、`G1_NO_DISCRIMINATING_TEST`）。
 - P1 的测试映射可选，但不验证会令发布门 `BLOCKED`，除非负责人做合规 P1 豁免。
 - 写测试时才创建/接入最小 fixture 与运行配置。默认不生成整套框架；不改生产代码。测试文件头或注释记录 `INT-*`、`AC-*` 便于追踪。

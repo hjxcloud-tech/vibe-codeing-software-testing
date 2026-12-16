@@ -115,13 +115,24 @@ def design_doc() -> dict:
             "rationale": "边界与舍入都是纯计算行为，用单元层直接断言可观测金额即可区分误读。",
             "levels": ["unit"],
         },
-        "data_strategy": ["使用精确分金额构造 100.00、100.01、101.01 元边界。", "使用定点小数或整数分，避免浮点误差。"],
+        "data_strategy": ["使用精确分金额构造 100.00、100.01、101.06 元边界。", "使用定点小数或整数分，避免浮点误差。"],
         "mock_strategy": [],
         "environment": {
             "runner": "python -m unittest",
             "command": "python -m unittest discover -s tests -p 'test_*.py'",
             "constraints": "本地纯计算，无外部服务。",
         },
+        "tools": [
+            {
+                "id": "TOOL-001",
+                "name": "unittest",
+                "purpose": "运行确定性单元测试并比较返回值与异常。",
+                "capabilities": ["执行测试断言", "比较返回值与异常"],
+                "limits": "不能替代浏览器 E2E、无障碍、性能或安全工具；只证明断言结果。",
+                "availability": "available",
+                "version": "Python 3.15 标准库",
+            }
+        ],
         "misreads": [
             {
                 "id": "M-001",
@@ -158,6 +169,7 @@ def design_doc() -> dict:
                 "intent_ids": ["INT-001"],
                 "misread_ids": ["M-001"],
                 "oracle_source": ["INT-001"],
+                "tool_ids": ["TOOL-001"],
                 "note": "同时检查 100.00 元不打折和 101.00 元打 9 折。",
             },
             {
@@ -167,6 +179,7 @@ def design_doc() -> dict:
                 "intent_ids": ["INT-002"],
                 "misread_ids": ["M-002"],
                 "oracle_source": ["INT-002"],
+                "tool_ids": ["TOOL-001"],
                 "note": "用于发布门禁的 P1 证据。",
             },
         ],
@@ -610,6 +623,41 @@ class WorkflowTest(unittest.TestCase):
         intent = next(i for i in result["intents"] if i["intent_id"] == "INT-002")
         self.assertEqual(intent["status"], "unverified")
         self.assertIn("MISSING_ORACLE", intent["reasons"])
+
+    def test_22_tool_gaps_are_not_green(self) -> None:
+        bad = copy.deepcopy(self.design)
+        bad["tools"][0]["availability"] = "missing"
+        codes = [e["code"] for e in lib.validate_test_design(bad, self.baseline)]
+        self.assertIn("G1_NO_AVAILABLE_TOOL", codes)
+
+        bad2 = copy.deepcopy(self.design)
+        bad2["tests"][0]["tool_ids"] = ["TOOL-999"]
+        codes2 = [e["code"] for e in lib.validate_test_design(bad2, self.baseline)]
+        self.assertIn("UNKNOWN_TOOL_REF", codes2)
+
+        bad3 = copy.deepcopy(self.design)
+        bad3["tools"][0]["limits"] = ""
+        codes3 = [e["code"] for e in lib.validate_test_design(bad3, self.baseline)]
+        self.assertIn("TOOL_INCOMPLETE", codes3)
+
+        bad4 = copy.deepcopy(self.design)
+        del bad4["tests"][0]["tool_ids"]
+        codes4 = [e["code"] for e in lib.validate_test_design(bad4, self.baseline)]
+        self.assertIn("TEST_TOOL_MISSING", codes4)
+
+        design_missing = copy.deepcopy(self.design)
+        design_missing["tools"][0]["availability"] = "missing"
+        result = lib.build_gate_result(
+            self.baseline,
+            design_missing,
+            evidence_doc(),
+            {"waivers": []},
+            evidence_sha256="0" * 64,
+            waivers_sha256=None,
+        )
+        self.assertEqual(result["gates"]["merge"]["verdict"], "BLOCKED")
+        intent = next(i for i in result["intents"] if i["intent_id"] == "INT-001")
+        self.assertIn("TOOL_UNAVAILABLE:TOOL-001", intent["reasons"])
 
 
 if __name__ == "__main__":

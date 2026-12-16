@@ -12,6 +12,17 @@ environment:
   command: ""
   constraints: ""
 
+# v0.2 工具路由（可选；新设计建议登记。若提供 tools，则每个测试必须写 tool_ids，
+# 且 P0 区分性测试至少要有一个 availability=available 的工具）。
+tools:
+  - id: TOOL-001
+    name: ""
+    purpose: ""            # 它负责观察/测量什么（不是它替谁决定正确性）
+    capabilities: []       # 它能证明的证据类型
+    limits: ""             # 它不能证明什么、需要的环境边界
+    availability: not_checked   # available|missing|unauthorized|not_checked
+    version: ""
+
 # 每个 P0 confirmed 意图至少一条 M-*，各配区分性案例；
 # 至少一条 AC-* 同时关联该意图和它的一个 M-*，并把 oracle 来源写到 oracle_source。
 misreads:
@@ -32,4 +43,5 @@ tests:
     intent_ids: [INT-001]
     misread_ids: [M-001]
     oracle_source: [INT-001]   # 只填 confirmed 的 INT-* 或已关联的 D-*
+    tool_ids: [TOOL-001]       # 引用上方 tools[].id；oracle 仍来自意图基线
     note: ""

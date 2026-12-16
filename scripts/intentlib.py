@@ -62,8 +62,10 @@ _QUESTION_ID_RE = re.compile(r"^Q-\d{3,}$")
 _DECISION_ID_RE = re.compile(r"^D-\d{3,}$")
 _MISREAD_ID_RE = re.compile(r"^M-\d{3,}$")
 _TEST_ID_RE = re.compile(r"^AC-\d{3,}$")
+_TOOL_ID_RE = re.compile(r"^TOOL-\d{3,}$")
 _SOURCE_ID_RE = re.compile(r"^SRC-\d{3,}$")
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+TOOL_AVAILABILITY = ("available", "missing", "unauthorized", "not_checked")
 
 Issue = dict[str, str]
 
@@ -483,6 +485,37 @@ def validate_test_design(design: Any, baseline: dict[str, Any]) -> list[Issue]:
         if not isinstance(environment.get("constraints", ""), str):
             issues.append(issue("INVALID_ENV_CONSTRAINTS", "environment.constraints", "必须为字符串"))
 
+    # Optional v0.2 tool-routing record.  When present, every test must route
+    # through declared tools; v0.1 artifacts without this key remain valid.
+    tools_present = "tools" in design
+    tool_by_id: dict[str, dict[str, Any]] = {}
+    tools = design.get("tools")
+    if tools_present:
+        if not isinstance(tools, list):
+            issues.append(issue("INVALID_TOOLS", "tools", "tools 必须为列表"))
+            tools = []
+        for idx, tool in enumerate(tools):
+            path = f"tools[{idx}]"
+            if not isinstance(tool, dict):
+                issues.append(issue("INVALID_TOOL", path, "工具登记必须为映射"))
+                continue
+            tool_id = _require_id(issues, tool.get("id"), _TOOL_ID_RE, f"{path}.id", "工具 ID")
+            if tool_id:
+                if tool_id in tool_by_id:
+                    issues.append(issue("DUPLICATE_ID", f"{path}.id", f"重复工具 {tool_id}"))
+                else:
+                    tool_by_id[tool_id] = tool
+            for field in ("name", "purpose", "limits"):
+                if not is_text(tool.get(field)):
+                    issues.append(issue("TOOL_INCOMPLETE", f"{path}.{field}", "工具字段必须非空"))
+            _require_string_list(issues, tool, "capabilities", path)
+            if tool.get("availability") not in TOOL_AVAILABILITY:
+                issues.append(
+                    issue("INVALID_TOOL_AVAILABILITY", f"{path}.availability", "必须为 available/missing/unauthorized/not_checked")
+                )
+            if "version" in tool and tool.get("version") is not None and not isinstance(tool.get("version"), str):
+                issues.append(issue("TOOL_INCOMPLETE", f"{path}.version", "version 必须为字符串"))
+
     intents_by_id = {
         i.get("id"): i for i in baseline.get("intents", []) if isinstance(i, dict) and i.get("id")
     }
@@ -588,6 +621,18 @@ def validate_test_design(design: Any, baseline: dict[str, Any]) -> list[Issue]:
                 issues.append(
                     issue("ORACLE_SOURCE_NOT_FOR_TEST", f"{path}.oracle_source", "oracle 来源未覆盖该测试的意图")
                 )
+        tool_ids = test.get("tool_ids")
+        if tools_present and (not isinstance(tool_ids, list) or not tool_ids):
+            issues.append(
+                issue("TEST_TOOL_MISSING", f"{path}.tool_ids", "登记 tools 时每个测试必须声明 tool_ids")
+            )
+        elif tool_ids is not None:
+            if not isinstance(tool_ids, list):
+                issues.append(issue("INVALID_TOOL_REFS", f"{path}.tool_ids", "tool_ids 必须为列表"))
+            else:
+                for ref in tool_ids:
+                    if ref not in tool_by_id:
+                        issues.append(issue("UNKNOWN_TOOL_REF", f"{path}.tool_ids", f"未知工具 {ref}"))
 
     for idx, mock in enumerate(mock_strategy):
         path = f"mock_strategy[{idx}]"
@@ -626,6 +671,21 @@ def validate_test_design(design: Any, baseline: dict[str, Any]) -> list[Issue]:
         ]
         if not discriminating:
             issues.append(issue("G1_NO_DISCRIMINATING_TEST", "tests", f"{iid} 缺少关联误读的区分性测试"))
+        elif tools_present:
+            has_available_tool = any(
+                isinstance(t.get("tool_ids"), list)
+                and any(
+                    isinstance(tool_by_id.get(ref), dict)
+                    and tool_by_id[ref].get("availability") == "available"
+                    for ref in t.get("tool_ids", [])
+                )
+                for t in discriminating
+                if isinstance(t, dict)
+            )
+            if not has_available_tool:
+                issues.append(
+                    issue("G1_NO_AVAILABLE_TOOL", "tools", f"{iid} 的区分性测试没有可用工具（availability=available）")
+                )
     return issues
 
 
@@ -848,6 +908,9 @@ def build_gate_result(
     misread_by_id = {
         m.get("id"): m for m in design.get("misreads", []) if isinstance(m, dict) and m.get("id")
     }
+    tool_by_id = {
+        t.get("id"): t for t in design.get("tools", []) if isinstance(t, dict) and t.get("id")
+    }
     result_by_test = {
         r.get("test_id"): r for r in evidence.get("results", []) if isinstance(r, dict)
     }
@@ -888,6 +951,14 @@ def build_gate_result(
                     continue
                 rst = result.get("status")
                 if rst == "pass":
+                    missing_tools = [
+                        ref
+                        for ref in test.get("tool_ids", [])
+                        if not isinstance(tool_by_id.get(ref), dict)
+                        or tool_by_id[ref].get("availability") != "available"
+                    ]
+                    if missing_tools:
+                        unverified.extend(f"TOOL_UNAVAILABLE:{ref}" for ref in missing_tools)
                     continue
                 if rst == "fail":
                     violated.append(f"TEST_FAILED:{tid}")

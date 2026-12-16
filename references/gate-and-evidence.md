@@ -35,6 +35,7 @@ python <skill>/scripts/seal.py <change> test-design --approved-by "<确认人>" 
 
 - `discrimination[]`：`test_id`、`misread_id`、`variant`、`variant_result`（`fail`/`pass`/`not_run`）、`evidence_ref`。`variant_result: fail` 表示测试在错误变体上失败（成功区分），**不是**负结果。
 - `results[]`：每个 `AC-*` 至多一条当前结果：`status`（`pass`/`fail`/`not_run`/`blocked`/`invalid`）、`command`、`code_revision`、`executed_at`、`evidence_ref`、`baseline_version`、`design_version`。`pass`/`fail` 必须带实际命令、代码版本、时间与证据引用。
+- v0.2 起，`command` 应能看出实际调用的工具与关键参数；工具版本、能力与限制记在 `test-design.yaml` 的 `tools`，测试用 `tool_ids` 引用。工具只提供观察结果，不改变 `oracle_source`。详见 `references/tool-routing.md`。
 - 证据可以是 `evidence/` 下日志，也可以是指向 CI 运行的外部引用字符串；不要谎填未运行的命令或版本。
 - 证据不封存，但每次 `evaluate_gate.py --write` 会把当前 `evidence.yaml` 与 `waivers.yaml` 的 SHA-256 写进 `gate-result.json`。之后改了证据而未重算，旧 gate-result 会被 `intent_check.py --stage gate` 判为不一致。
 
@@ -44,7 +45,7 @@ python <skill>/scripts/seal.py <change> test-design --approved-by "<确认人>" 
 |---|---|
 | `verified` | 该意图映射的全部测试都有当前版本（baseline/design 版本匹配）的有效 `pass` 结果；P0 另有有效区分性证据（错误变体上测试 `fail` 且带引用） |
 | `violated` | 至少一条当前版本的有效测试 `fail` |
-| `unverified` | 无测试、无结果、结果为 `not_run`/`blocked`/`invalid`、结果版本过期、缺 P0 区分性证据，或部分测试无有效通过 |
+| `unverified` | 无测试、无结果、结果为 `not_run`/`blocked`/`invalid`、结果版本过期、所用工具不可用/未授权/未检查、缺 P0 区分性证据，或部分测试无有效通过 |
 | `waived` | 只有 P1，在 release 门适用范围内，且当前版本有有效豁免；不能用于 P0 |
 
 证据映射规则：
@@ -52,6 +53,7 @@ python <skill>/scripts/seal.py <change> test-design --approved-by "<确认人>" 
 - 一个意图的所有关联测试都必须有当前有效证据；有任一 `fail` 判 `violated`；否则有任一未验证项判 `unverified`；全部通过后才可能 `verified`。
 - P0 没有“部分通过就算过”。缺一条 P0 必需证据即不能放行。
 - P1 豁免只接受 `P0` 以外的 P1；P2 不参与任何阻断，不能用于豁免 P0。
+- 测试声明的工具 `availability` 不是 `available` 时，即使 `results[].status` 写 `pass`，该意图仍为 `unverified` 并带 `TOOL_UNAVAILABLE:<TOOL-ID>`；工具缺失不能靠改写断言或自报通过消解。v0.1 兼容模式下未声明 `tools` 的旧设计不触发此项。
 
 ## 4. 默认优先级、门禁与裁决
 
@@ -64,7 +66,7 @@ python <skill>/scripts/seal.py <change> test-design --approved-by "<确认人>" 
 `merge` 与 `release` **分别计算**，每个门禁内按 **FAIL > BLOCKED > CONDITIONAL > PASS** 判定：
 
 1. **FAIL**：适用范围内存在 `violated` 意图（P0；或发布门的 P1，未被合规豁免）。有 `FAIL` 时同时存在的缺口不再把结论降成 BLOCKED。
-2. **BLOCKED**：没有 FAIL，但适用范围内有 `unverified` 意图（未运行、跳过、过期、缺测试、缺 P0 区分性证据、缺 oracle 等）。
+2. **BLOCKED**：没有 FAIL，但适用范围内有 `unverified` 意图（未运行、跳过、过期、缺测试、缺 P0 区分性证据、缺 oracle、工具不可用/未授权等）。
 3. **CONDITIONAL**：没有 FAIL/BLOCKED，但适用范围内存在 `waived` 的 P1 缺口。默认规则只可能在 release 出现。
 4. **PASS**：适用范围内全部 `verified`，无缺口、无豁免。
 
@@ -129,6 +131,9 @@ python <skill>/scripts/render_views.py <change> --check
 | `P0_INTENT_NOT_CONFIRMED` / `P0_ORACLE_MISSING` | P0 尚未由人确认或缺 oracle；回到 H1 补齐，不能自己改成 confirmed |
 | `P0_QUESTION_UNRESOLVED` | P0 问题仍 open/deferred；请负责人回答并写决定 |
 | `G1_NO_MISREAD` / `G1_NO_DISCRIMINATING_TEST` | 测试设计缺 P0 误读或区分性测试映射；补 `misreads` 与 `tests`，不是先读代码 |
+| `TEST_TOOL_MISSING` / `UNKNOWN_TOOL_REF` | 已声明 `tools`，但测试没有 `tool_ids` 或引用了不存在的工具；补齐路由或撤掉无效引用 |
+| `G1_NO_AVAILABLE_TOOL` | P0 区分性测试没有 `availability: available` 的工具；先解决工具缺口，不自行安装/授权 |
+| `TOOL_UNAVAILABLE:<TOOL-ID>`（gate-result.reasons） | 已封存设计的工具不可用而证据却写 pass；重跑/换可用工具并重开版本，或如实保持 BLOCKED |
 | `UNCONFIRMED_INTENT` / `UNCONFIRMED_ORACLE_SOURCE` | 测试/misread 引用了 proposed/open 意图；只能引用 confirmed 或把意图先确认 |
 | `SEAL_HASH_MISMATCH` | 封存后 YAML 被改；重开版本并重新确认封存，勿手改 seal.json |
 | `BASELINE_VERSION_MISMATCH` | test-design 仍对旧基线版本；更新其 baseline_version 并重封存 |

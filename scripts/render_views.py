@@ -290,6 +290,28 @@ def render_test_design_md(design: dict[str, Any], baseline: dict[str, Any]) -> s
         lines.append(f"- 环境限制：{environment.get('constraints')}")
     lines.append("")
 
+    tools = [t for t in design.get("tools", []) if isinstance(t, dict)] if isinstance(design.get("tools"), list) else []
+    lines.append("## 工具路由与能力限制")
+    lines.append("")
+    if tools:
+        lines.append("| ID | 工具 | 用途 | 能力 | 限制 | 可用性 | 版本 |")
+        lines.append("|---|---|---|---|---|---|---|")
+        for tool in tools:
+            lines.append(
+                "| {id} | {name} | {purpose} | {caps} | {limits} | {availability} | {version} |".format(
+                    id=_cell(tool.get("id")),
+                    name=_cell(tool.get("name")),
+                    purpose=_cell(tool.get("purpose")),
+                    caps=_cell(_join(tool.get("capabilities", []))),
+                    limits=_cell(tool.get("limits")),
+                    availability=_cell(tool.get("availability")),
+                    version=_cell(tool.get("version")),
+                )
+            )
+    else:
+        lines.append("（未登记工具计划；v0.1 兼容模式。v0.2 新设计应在 `test-design.yaml` 增加 `tools` 并在测试上用 `tool_ids` 关联。）")
+    lines.append("")
+
     baseline_intents = [i for i in baseline.get("intents", []) if isinstance(i, dict)]
     tests = [t for t in design.get("tests", []) if isinstance(t, dict)]
     misreads = [m for m in design.get("misreads", []) if isinstance(m, dict)]
@@ -355,6 +377,8 @@ def render_test_design_md(design: dict[str, Any], baseline: dict[str, Any]) -> s
             lines.append(f"- 关联意图：{_join(test.get('intent_ids', []))}")
             lines.append(f"- 针对误读：{_join(test.get('misread_ids', []))}")
             lines.append(f"- Oracle 来源：{_join(test.get('oracle_source', []))}")
+            if test.get("tool_ids"):
+                lines.append(f"- 工具：{_join(test.get('tool_ids', []))}")
             if test.get("note"):
                 lines.append(f"- 备注：{test.get('note')}")
             lines.append("")
